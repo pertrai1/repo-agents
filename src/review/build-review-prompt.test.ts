@@ -27,5 +27,7 @@ describe('buildReviewPrompt', () => {
     expect(prompt).toContain('security-secrets');
     expect(prompt).toContain('app/config.py');
     expect(prompt).toContain('octo/reviewme');
+    expect(prompt).toContain('Pull Request #42: Add refund ratios');
+    expect(prompt).toContain('Adds a sensitive configuration change.');
   });
 });

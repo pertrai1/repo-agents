@@ -70,20 +70,20 @@ Repeat this workflow for each top-level task before starting its sub-tasks:
 - [ ] 1.0 Complete Step Zero environment setup and fixture validation
   - [ ] 1.1 Create or identify a target repository fork with the two pull requests described in `docs/REQUIREMENTS.md`
   - [ ] 1.2 Obtain a GitHub token with permission to read pull requests and write comments on the target repository
-  - [ ] 1.3 Obtain at least one LLM provider API key for the initial implementation
-  - [ ] 1.4 Confirm GitHub Actions is enabled on the target repository
-  - [ ] 1.5 Execute a direct GitHub API request to `/pulls/{number}/files` and verify that changed files and patches are returned
-  - [ ] 1.6 Record the fixture pull request numbers and the expected review findings to use throughout the project
+  - [x] 1.3 Obtain at least one LLM provider API key for the initial implementation
+  - [x] 1.4 Confirm GitHub Actions is enabled on the target repository
+  - [x] 1.5 Execute a direct GitHub API request to `/pulls/{number}/files` and verify that changed files and patches are returned
+  - [x] 1.6 Record the fixture pull request numbers and the expected review findings to use throughout the project
 - [ ] 2.0 Implement the fragile baseline pull request review script from Step 1
   - [x] 2.1 Choose the implementation language for the baseline script and set up the minimal runtime dependencies
-  - [ ] 2.2 Extend `src/cli.ts` with a real `review-pr` path that accepts repository owner, repository name, and pull request number as inputs
+  - [x] 2.2 Extend `src/cli.ts` with a real `review-pr` path that accepts repository owner, repository name, and pull request number as inputs
   - [x] 2.3 Load and validate the GitHub token and model API key through `src/config.ts`
-  - [ ] 2.4 Implement `src/github/` modules to fetch changed files from the GitHub API and normalize the diff payload needed for review
+  - [x] 2.4 Implement `src/github/` modules to fetch changed files from the GitHub API and normalize the diff payload needed for review
   - [x] 2.5 Define baseline review guidelines in `src/prompts/` and build the Step 1 prompt in `src/review/build-review-prompt.ts`
-  - [ ] 2.6 Implement a minimal provider call in `src/llm/` and print the resulting review from `src/cli.ts`
+  - [x] 2.6 Implement a minimal provider call in `src/llm/` and print the resulting review from `src/cli.ts`
   - [ ] 2.7 Run the script against the main fixture pull request and tune the prompt until the Stripe key is reliably identified
-  - [ ] 2.8 Run the script with an invalid model API key and capture the observed failure mode as a baseline limitation
-  - [ ] 2.9 Write down the known limitations of the fragile approach so later workflow steps can address them explicitly
+  - [x] 2.8 Run the script with an invalid model API key and capture the observed failure mode as a baseline limitation
+  - [x] 2.9 Write down the known limitations of the fragile approach so later workflow steps can address them explicitly
 - [ ] 3.0 Build the initial GitHub Actions workflow for pull request data collection from Step 2
   - [ ] 3.1 Create `.github/workflows/pr-review.yml` with a manual `workflow_dispatch` trigger
   - [ ] 3.2 Add workflow inputs for repository owner, repository name, and pull request number

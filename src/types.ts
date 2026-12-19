@@ -3,14 +3,21 @@ export type ReviewSeverity = 'CRITICAL' | 'MAJOR' | 'MINOR';
 export type PullRequestFile = {
   filename: string;
   patch?: string;
-  status: 'added' | 'changed' | 'modified' | 'removed' | 'renamed';
+  status:
+    | 'added'
+    | 'changed'
+    | 'copied'
+    | 'modified'
+    | 'removed'
+    | 'renamed'
+    | 'unchanged';
 };
 
 export type PullRequestMetadata = {
-  body: string;
+  body?: string;
   number: number;
   repository: string;
-  title: string;
+  title?: string;
 };
 
 export type ReviewGuideline = {
