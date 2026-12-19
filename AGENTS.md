@@ -1,4 +1,4 @@
-# AGENTS.md - code-review-agent
+# AGENTS.md - repo-agents
 
 > What agents cannot infer from config files alone.
 
