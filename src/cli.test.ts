@@ -140,6 +140,52 @@ describe('review-pr command', () => {
     }
   );
 
+  it('names omitted files even when none of their patches are usable', async () => {
+    fetch.mockResolvedValueOnce(
+      Response.json([
+        { filename: 'logo.png', status: 'modified' },
+        {
+          filename: `${GITHUB_CREDENTIAL}.png`,
+          status: 'modified',
+          patch: ' ',
+        },
+      ])
+    );
+
+    expect(await main(TARGET)).toBe(1);
+    expect(console.error).toHaveBeenNthCalledWith(
+      1,
+      'Skipped "logo.png": GitHub did not provide a usable patch'
+    );
+    expect(console.error).toHaveBeenNthCalledWith(
+      2,
+      'Skipped "[REDACTED].png": GitHub did not provide a usable patch'
+    );
+    expect(console.error).toHaveBeenLastCalledWith(
+      'GitHub returned no usable patches for this pull request'
+    );
+    expect(console.log).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['owner', 'GitHub owner', GITHUB_CREDENTIAL],
+    ['repo', 'GitHub repository name', MODEL_CREDENTIAL],
+  ])(
+    'rejects a credential-bearing --%s before fetching',
+    async (flag, name, credential) => {
+      const args = [...TARGET];
+      args[args.indexOf(`--${flag}`) + 1] = `prefix-${credential}`;
+
+      expect(await main(args)).toBe(1);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        `Invalid ${name}: contains a configured credential`
+      );
+      expect(console.log).not.toHaveBeenCalled();
+    }
+  );
+
   it('fails before any request when a required flag is missing', async () => {
     expect(await main(TARGET.slice(0, 5))).toBe(1);
     expect(console.error).toHaveBeenCalledWith(

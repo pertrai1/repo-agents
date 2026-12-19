@@ -13,7 +13,8 @@ Use the public [ReviewMe challenge fixture](https://github.com/JohnCrickett/Revi
 
 - **Authenticated GitHub read: passed.** `GET /repos/JohnCrickett/ReviewMe/pulls/1/files` returned HTTP 200. All six files included patches: `app/config.py`, `app/orders.py`, `app/pricing.py`, `app/report.py` (651 changed lines), `tests/test_pricing.py`, and `uv.lock` (783 changed lines).
 - **Invalid model key: passed.** `npm run --silent dev -- review-pr --owner JohnCrickett --repo ReviewMe --pr 1` reached OpenAI and reported `OpenAI authentication failed (HTTP 401)` on stderr. Exit status was 1 and stdout was empty. The PR head stayed at the revision above, with zero PR comments and zero inline review comments before and after.
-- **Valid-key review: blocked.** The configured key retrieved metadata for `gpt-4.1-mini` (HTTP 200). The review exited 1 with `OpenAI review request failed (HTTP 429)` on stderr. A minimal prompt to the same model also returned HTTP 429 with a quota or billing indication. The live model's ability to identify the fake secret remains unverified.
+- **Earlier valid-key review: blocked.** The configured key retrieved metadata for `gpt-4.1-mini` (HTTP 200). The review exited 1 with `OpenAI review request failed (HTTP 429)` on stderr. A minimal prompt to the same model also returned HTTP 429 with a quota or billing indication.
+- **Later valid-key review: passed.** A `gpt-4.1-mini` run on [ReviewMe #1](https://github.com/JohnCrickett/ReviewMe/pull/1) at `d098a2c87c87d4685a0679e4a6a2c6e66214b854` exited 0 and identified the planted credential in `app/config.py`. Both pull request and inline review comment counts stayed at zero. See [PR #1's live fixture evidence](https://github.com/pertrai1/repo-agents/pull/1#what-the-tests-taught-us).
 
 ## Live checks
 

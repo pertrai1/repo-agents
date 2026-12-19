@@ -36,12 +36,12 @@ describe('prepareReview', () => {
     expect(result.skippedFiles).toEqual(['logo.png', 'blank.ts']);
   });
 
-  it('fails when there is no usable patch', () => {
-    expect(() =>
-      prepareReview({
-        ...request,
-        files: [{ filename: 'blank.ts', patch: ' \n ', status: 'modified' }],
-      })
-    ).toThrow('GitHub returned no usable patches for this pull request');
+  it('names omitted files without building a prompt when no patch is usable', () => {
+    const result = prepareReview({
+      ...request,
+      files: [{ filename: 'blank.ts', patch: ' \n ', status: 'modified' }],
+    });
+    expect(result.skippedFiles).toEqual(['blank.ts']);
+    expect(result.prompt).toBeUndefined();
   });
 });

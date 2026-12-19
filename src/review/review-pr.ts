@@ -13,7 +13,7 @@ type PullRequestTarget = {
 };
 
 export function prepareReview(request: ReviewRequest): {
-  prompt: string;
+  prompt: string | undefined;
   skippedFiles: string[];
 } {
   const files: PullRequestFile[] = [];
@@ -26,28 +26,40 @@ export function prepareReview(request: ReviewRequest): {
     }
   }
 
-  if (files.length === 0) {
-    throw new Error('GitHub returned no usable patches for this pull request');
-  }
-
-  return { prompt: buildReviewPrompt({ ...request, files }), skippedFiles };
+  const prompt =
+    files.length === 0 ? undefined : buildReviewPrompt({ ...request, files });
+  return { prompt, skippedFiles };
 }
 
-export async function reviewPullRequest(
-  { owner, repo, number }: PullRequestTarget,
-  environment: AppEnvironment,
-  warn: (message: string) => void
-): Promise<string> {
+function validateReviewInputs(
+  { owner, repo }: PullRequestTarget,
+  environment: AppEnvironment
+): void {
   if (environment.MODEL_PROVIDER !== 'openai') {
     throw new Error(
       'Unsupported MODEL_PROVIDER; the local baseline supports openai only'
     );
   }
 
-  const model = environment.MODEL_NAME;
-  if (redactCredentials(model, environment) !== model) {
-    throw new Error('Invalid MODEL_NAME: contains a configured credential');
+  const outboundFields = {
+    'GitHub owner': owner,
+    'GitHub repository name': repo,
+    MODEL_NAME: environment.MODEL_NAME,
+  };
+  for (const [field, value] of Object.entries(outboundFields)) {
+    if (redactCredentials(value, environment) !== value) {
+      throw new Error(`Invalid ${field}: contains a configured credential`);
+    }
   }
+}
+
+export async function reviewPullRequest(
+  target: PullRequestTarget,
+  environment: AppEnvironment,
+  warn: (message: string) => void
+): Promise<string> {
+  validateReviewInputs(target, environment);
+  const { owner, repo, number } = target;
 
   const files = await fetchPullRequestFiles(
     owner,
@@ -67,10 +79,13 @@ export async function reviewPullRequest(
     );
     warn(`Skipped ${safeFilename}: GitHub did not provide a usable patch`);
   }
+  if (prompt === undefined) {
+    throw new Error('GitHub returned no usable patches for this pull request');
+  }
 
   const review = await generateOpenAiReview(
     redactCredentials(prompt, environment),
-    model,
+    environment.MODEL_NAME,
     environment.MODEL_API_KEY
   );
   return redactCredentials(review, environment);
