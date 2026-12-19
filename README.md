@@ -1,6 +1,6 @@
-# Code Review Agent
+# Repo Agents
 
-Automated pull request review agent built with strict TypeScript, Node.js 20+, and GitHub Actions.
+The first agent in this repository is an automated pull request reviewer built with strict TypeScript, Node.js 20+, and GitHub Actions.
 
 ## Stack
 

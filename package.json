@@ -1,5 +1,5 @@
 {
-  "name": "code-review-agent",
+  "name": "repo-agents",
   "version": "0.1.0",
   "private": true,
   "description": "Automated pull request review agent built with TypeScript and GitHub Actions.",
