@@ -19,4 +19,13 @@ describe('loadEnvironment', () => {
   it('throws when required environment variables are missing', () => {
     expect(() => loadEnvironment({})).toThrow(ZodError);
   });
+
+  it('rejects a credential that consists only of whitespace', () => {
+    expect(() =>
+      loadEnvironment({
+        GITHUB_TOKEN: ' \t ',
+        MODEL_API_KEY: 'dummy-model',
+      })
+    ).toThrow(ZodError);
+  });
 });

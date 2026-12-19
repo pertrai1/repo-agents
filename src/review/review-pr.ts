@@ -1,33 +1,100 @@
+import { redactCredentials } from '../config.js';
+import type { AppEnvironment } from '../config.js';
+import { fetchPullRequestFiles } from '../github/pull-request-files.js';
+import { generateOpenAiReview } from '../llm/openai-review.js';
+import { defaultGuidelines } from '../prompts/default-guidelines.js';
 import { buildReviewPrompt } from './build-review-prompt.js';
-import type { ReviewRequest, ReviewResult } from '../types.js';
+import type { PullRequestFile, ReviewPrompt, ReviewRequest } from '../types.js';
 
-export function createBaselineReviewRequest(
-  request: ReviewRequest
-): ReviewRequest {
-  return {
-    ...request,
-    files: request.files.filter(
-      (file) => typeof file.patch === 'string' && file.patch.length > 0
-    ),
-  };
+const STRIPE_CREDENTIAL = /\b(?:sk|rk)_(?:live|test)_[\w-]+\b/g;
+
+type PullRequestTarget = {
+  owner: string;
+  repo: string;
+  number: number;
+};
+
+export function prepareReview(request: ReviewRequest): {
+  prompt: ReviewPrompt | undefined;
+  skippedFiles: string[];
+} {
+  const files: PullRequestFile[] = [];
+  const skippedFiles: string[] = [];
+  for (const file of request.files) {
+    if (file.patch?.trim()) {
+      files.push(file);
+    } else {
+      skippedFiles.push(file.filename);
+    }
+  }
+
+  const prompt =
+    files.length === 0 ? undefined : buildReviewPrompt({ ...request, files });
+  return { prompt, skippedFiles };
 }
 
-export function createPlaceholderReviewResult(
-  request: ReviewRequest
-): ReviewResult {
-  const normalizedRequest = createBaselineReviewRequest(request);
-  const prompt = buildReviewPrompt(normalizedRequest);
+function validateReviewInputs(
+  { owner, repo }: PullRequestTarget,
+  environment: AppEnvironment
+): void {
+  if (environment.MODEL_PROVIDER !== 'openai') {
+    throw new Error(
+      'Unsupported MODEL_PROVIDER; the local baseline supports openai only'
+    );
+  }
 
-  return {
-    issues: [],
-    skippedFiles: request.files
-      .filter((file) => !file.patch)
-      .map((file) => file.filename),
-    suggestions: [
-      'Connect a model provider client to replace this placeholder review result.',
-      `Prompt prepared with ${String(prompt.length)} characters of review context.`,
-    ],
-    summary: `Prepared a baseline review request for ${String(normalizedRequest.files.length)} changed files.`,
-    verdict: 'NOT_IMPLEMENTED',
+  const outboundFields = {
+    'GitHub owner': owner,
+    'GitHub repository name': repo,
+    MODEL_NAME: environment.MODEL_NAME,
   };
+  for (const [field, value] of Object.entries(outboundFields)) {
+    if (redactCredentials(value, environment) !== value) {
+      throw new Error(`Invalid ${field}: contains a configured credential`);
+    }
+  }
+}
+
+export async function reviewPullRequest(
+  target: PullRequestTarget,
+  environment: AppEnvironment,
+  warn: (message: string) => void
+): Promise<string> {
+  validateReviewInputs(target, environment);
+  const { owner, repo, number } = target;
+
+  const files = await fetchPullRequestFiles(
+    owner,
+    repo,
+    number,
+    environment.GITHUB_TOKEN
+  );
+  const { prompt, skippedFiles } = prepareReview({
+    files,
+    guidelines: defaultGuidelines,
+    pullRequest: { number, repository: `${owner}/${repo}` },
+  });
+
+  for (const filename of skippedFiles) {
+    const safeFilename = JSON.stringify(
+      redactCredentials(filename, environment)
+    );
+    warn(`Skipped ${safeFilename}: GitHub did not provide a usable patch`);
+  }
+  if (prompt === undefined) {
+    throw new Error('GitHub returned no usable patches for this pull request');
+  }
+
+  const review = await generateOpenAiReview(
+    {
+      instructions: redactCredentials(prompt.instructions, environment),
+      input: redactCredentials(prompt.input, environment),
+    },
+    environment.MODEL_NAME,
+    environment.MODEL_API_KEY
+  );
+  return redactCredentials(review, environment).replace(
+    STRIPE_CREDENTIAL,
+    '[REDACTED]'
+  );
 }

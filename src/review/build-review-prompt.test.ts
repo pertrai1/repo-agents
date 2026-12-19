@@ -5,7 +5,7 @@ import { buildReviewPrompt } from './build-review-prompt.js';
 
 describe('buildReviewPrompt', () => {
   it('includes structured instructions, guidelines, and changed files', () => {
-    const prompt = buildReviewPrompt({
+    const { instructions, input } = buildReviewPrompt({
       files: [
         {
           filename: 'app/config.py',
@@ -22,10 +22,12 @@ describe('buildReviewPrompt', () => {
       },
     });
 
-    expect(prompt).toContain('Summary');
-    expect(prompt).toContain('Issues Found');
-    expect(prompt).toContain('security-secrets');
-    expect(prompt).toContain('app/config.py');
-    expect(prompt).toContain('octo/reviewme');
+    expect(instructions).toContain('Summary');
+    expect(instructions).toContain('Issues Found');
+    expect(instructions).toContain('security-secrets');
+    expect(input).toContain('app/config.py');
+    expect(input).toContain('octo/reviewme');
+    expect(input).toContain('Pull Request #42: Add refund ratios');
+    expect(input).toContain('Adds a sensitive configuration change.');
   });
 });
