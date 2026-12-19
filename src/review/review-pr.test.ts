@@ -26,13 +26,13 @@ describe('prepareReview', () => {
       ],
     });
 
-    expect(result.prompt).toContain('Pull Request #7');
-    expect(result.prompt).toContain('+const customSetting = true;');
-    expect(result.prompt).toContain('+version = 2');
-    expect(result.prompt).toContain('security-secrets');
-    expect(result.prompt).not.toContain('logo.png');
-    expect(result.prompt).not.toContain('blank.ts');
-    expect(result.prompt).not.toContain('Description:');
+    expect(result.prompt?.input).toContain('Pull Request #7');
+    expect(result.prompt?.input).toContain('+const customSetting = true;');
+    expect(result.prompt?.input).toContain('+version = 2');
+    expect(result.prompt?.instructions).toContain('security-secrets');
+    expect(result.prompt?.input).not.toContain('logo.png');
+    expect(result.prompt?.input).not.toContain('blank.ts');
+    expect(result.prompt?.input).not.toContain('Description:');
     expect(result.skippedFiles).toEqual(['logo.png', 'blank.ts']);
   });
 

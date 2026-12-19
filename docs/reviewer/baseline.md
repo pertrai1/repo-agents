@@ -27,6 +27,7 @@ Offline tests simulate the GitHub and OpenAI responses. They check that the requ
 ## Limitations
 
 - The command runs manually and keeps no run history. It has no retry or application-level timeout; a rate limit can end a run, and a stalled request can hold the terminal.
-- GitHub caps the file list at 3,000 entries and does not always provide a patch. The command reports files without a usable patch and fails if none can be reviewed.
+- GitHub caps the file list at 3,000 entries. If the response reaches that cap, the command fails without sending an unverified partial list to the model. It reports files without a usable patch and fails if none can be reviewed.
 - One model request carries all available patches together, including lockfiles. Large diffs can exceed the model's context limit. The reviewer has no title, description, or unchanged caller context.
+- Model output masks configured credentials and recognizable Stripe-style secret keys. Other source secrets may still appear in model output; review the output before sharing it. The command strips terminal control characters from interactive review output and preserves them in piped output.
 - Findings can vary between runs and may be wrong. The spelling-only comparison becomes a publishing acceptance check in Step 4.

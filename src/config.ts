@@ -26,5 +26,9 @@ export function redactCredentials(
 export function loadEnvironment(
   source: NodeJS.ProcessEnv = process.env
 ): AppEnvironment {
-  return environmentSchema.parse(source);
+  return environmentSchema.parse({
+    ...source,
+    GITHUB_TOKEN: source.GITHUB_TOKEN?.trim(),
+    MODEL_API_KEY: source.MODEL_API_KEY?.trim(),
+  });
 }

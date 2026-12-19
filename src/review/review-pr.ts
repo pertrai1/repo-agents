@@ -4,7 +4,9 @@ import { fetchPullRequestFiles } from '../github/pull-request-files.js';
 import { generateOpenAiReview } from '../llm/openai-review.js';
 import { defaultGuidelines } from '../prompts/default-guidelines.js';
 import { buildReviewPrompt } from './build-review-prompt.js';
-import type { PullRequestFile, ReviewRequest } from '../types.js';
+import type { PullRequestFile, ReviewPrompt, ReviewRequest } from '../types.js';
+
+const STRIPE_CREDENTIAL = /\b(?:sk|rk)_(?:live|test)_[\w-]+\b/g;
 
 type PullRequestTarget = {
   owner: string;
@@ -13,7 +15,7 @@ type PullRequestTarget = {
 };
 
 export function prepareReview(request: ReviewRequest): {
-  prompt: string | undefined;
+  prompt: ReviewPrompt | undefined;
   skippedFiles: string[];
 } {
   const files: PullRequestFile[] = [];
@@ -84,9 +86,15 @@ export async function reviewPullRequest(
   }
 
   const review = await generateOpenAiReview(
-    redactCredentials(prompt, environment),
+    {
+      instructions: redactCredentials(prompt.instructions, environment),
+      input: redactCredentials(prompt.input, environment),
+    },
     environment.MODEL_NAME,
     environment.MODEL_API_KEY
   );
-  return redactCredentials(review, environment);
+  return redactCredentials(review, environment).replace(
+    STRIPE_CREDENTIAL,
+    '[REDACTED]'
+  );
 }

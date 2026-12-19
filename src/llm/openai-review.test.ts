@@ -4,7 +4,10 @@ import { generateOpenAiReview } from './openai-review.js';
 
 const API_KEY = 'dummy-model-key';
 const MODEL = 'review-test-model';
-const PROMPT = 'Review this test patch';
+const PROMPT = {
+  instructions: 'Review the changes against the guidelines.',
+  input: 'Changed files:\n+test patch',
+};
 
 function message(...content: unknown[]) {
   return { type: 'message', role: 'assistant', status: 'completed', content };
@@ -41,7 +44,7 @@ describe('generateOpenAiReview', () => {
           Authorization: `Bearer ${API_KEY}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ model: MODEL, input: PROMPT, store: false }),
+        body: JSON.stringify({ model: MODEL, ...PROMPT, store: false }),
         redirect: 'error',
       })
     );

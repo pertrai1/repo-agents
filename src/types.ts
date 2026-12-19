@@ -44,3 +44,8 @@ export type ReviewRequest = {
   guidelines: ReviewGuideline[];
   pullRequest: PullRequestMetadata;
 };
+
+export type ReviewPrompt = {
+  instructions: string;
+  input: string;
+};

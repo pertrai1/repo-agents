@@ -63,6 +63,104 @@ afterEach(() => {
 });
 
 describe('review-pr command', () => {
+  it('uses and redacts the same normalized credentials', async () => {
+    vi.stubEnv('GITHUB_TOKEN', ` ${GITHUB_CREDENTIAL}\t `);
+    vi.stubEnv('MODEL_API_KEY', ` ${MODEL_CREDENTIAL}\t `);
+    fetch
+      .mockResolvedValueOnce(filesResponse())
+      .mockResolvedValueOnce(reviewResponse(`${REVIEW}\n${MODEL_CREDENTIAL}`));
+
+    expect(await main(TARGET)).toBe(0);
+    expect(fetch.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: `Bearer ${GITHUB_CREDENTIAL}`,
+    });
+    expect(fetch.mock.calls[1]?.[1]?.headers).toMatchObject({
+      Authorization: `Bearer ${MODEL_CREDENTIAL}`,
+    });
+    const body = fetch.mock.calls[1]?.[1]?.body;
+    expect(body).toContain('[REDACTED]');
+    expect(body).not.toContain(GITHUB_CREDENTIAL);
+    expect(console.log).toHaveBeenCalledExactlyOnceWith(
+      `${REVIEW}\n[REDACTED]`
+    );
+  });
+
+  it('keeps the finding and masks a quoted Stripe-style key in stdout', async () => {
+    const fakeKey = 'sk_test_fixture_placeholder';
+    fetch.mockResolvedValueOnce(
+      Response.json([
+        {
+          filename: 'app/config.py',
+          status: 'modified',
+          patch: `+STRIPE_SECRET_KEY = "${fakeKey}"`,
+        },
+      ])
+    );
+    fetch.mockResolvedValueOnce(
+      reviewResponse(`CRITICAL: app/config.py contains \`${fakeKey}\`.`)
+    );
+
+    expect(await main(TARGET)).toBe(0);
+    expect(console.log).toHaveBeenCalledExactlyOnceWith(
+      'CRITICAL: app/config.py contains `[REDACTED]`.'
+    );
+  });
+
+  it('separates reviewer instructions from diff text and preserves patch whitespace', async () => {
+    const patch = '@@ -1 +1 @@\n-value\n+value  ';
+    fetch
+      .mockResolvedValueOnce(
+        Response.json([{ filename: 'example.txt', status: 'modified', patch }])
+      )
+      .mockResolvedValueOnce(reviewResponse(REVIEW));
+
+    expect(await main(TARGET)).toBe(0);
+    const body = fetch.mock.calls[1]?.[1]?.body;
+    const sent: unknown = JSON.parse(typeof body === 'string' ? body : 'null');
+    expect(sent).toHaveProperty(
+      'instructions',
+      expect.stringContaining('security-secrets')
+    );
+    expect(sent).toHaveProperty('input', expect.stringContaining(patch));
+    expect(sent).not.toHaveProperty(
+      'instructions',
+      expect.stringContaining('example.txt')
+    );
+    expect(sent).not.toHaveProperty(
+      'input',
+      expect.stringContaining('security-secrets')
+    );
+  });
+
+  it.each([true, false])(
+    'strips terminal controls only for interactive stdout (%s)',
+    async (interactive) => {
+      const stdout = process.stdout;
+      const previous = Object.getOwnPropertyDescriptor(stdout, 'isTTY');
+      Object.defineProperty(stdout, 'isTTY', {
+        configurable: true,
+        value: interactive,
+      });
+      const formatted = 'Summary\n\t\u001b[4mFinding\u001b[0m.';
+      try {
+        fetch
+          .mockResolvedValueOnce(filesResponse())
+          .mockResolvedValueOnce(reviewResponse(formatted));
+
+        expect(await main(TARGET)).toBe(0);
+        expect(console.log).toHaveBeenCalledExactlyOnceWith(
+          interactive ? 'Summary\n\tFinding.' : formatted
+        );
+      } finally {
+        if (previous) {
+          Object.defineProperty(stdout, 'isTTY', previous);
+        } else {
+          Reflect.deleteProperty(stdout, 'isTTY');
+        }
+      }
+    }
+  );
+
   it('prints actual model output and reports unavailable files on stderr', async () => {
     fetch
       .mockResolvedValueOnce(filesResponse())

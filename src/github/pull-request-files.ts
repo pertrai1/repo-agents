@@ -4,6 +4,7 @@ import type { PullRequestFile } from '../types.js';
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30;
+const FILE_LIMIT = PAGE_SIZE * MAX_PAGES;
 const filesSchema = z.array(
   z.object({
     filename: z.string().min(1),
@@ -42,7 +43,7 @@ async function requestFilePage(url: string, token: string): Promise<Response> {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
       },
-      redirect: 'error',
+      redirect: 'manual',
     });
   } catch {
     throw new Error('Could not reach GitHub to fetch pull request files');
@@ -86,6 +87,11 @@ export async function fetchPullRequestFiles(
     const url = `${endpoint}?per_page=${String(PAGE_SIZE)}&page=${String(page)}`;
     const response = await requestFilePage(url, token);
     files.push(...(await readFilePage(response)));
+    if (files.length >= FILE_LIMIT) {
+      throw new Error(
+        `GitHub pull request files may be incomplete at the ${String(FILE_LIMIT)}-file limit`
+      );
+    }
 
     // Only use the link to detect another page; keep the request on the original endpoint.
     if (!/;\s*rel="next"/.test(response.headers.get('link') ?? '')) {

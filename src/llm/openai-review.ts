@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { ReviewPrompt } from '../types.js';
+
 const responseSchema = z.object({
   status: z.string(),
   output: z.array(z.looseObject({ type: z.string() })),
@@ -54,7 +56,7 @@ function readReviewText(body: unknown): string {
 }
 
 export async function generateOpenAiReview(
-  prompt: string,
+  { instructions, input }: ReviewPrompt,
   model: string,
   apiKey: string
 ): Promise<string> {
@@ -66,7 +68,7 @@ export async function generateOpenAiReview(
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model, input: prompt, store: false }),
+      body: JSON.stringify({ model, instructions, input, store: false }),
       redirect: 'error',
     });
   } catch {

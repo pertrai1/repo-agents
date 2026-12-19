@@ -39,7 +39,7 @@ describe('fetchPullRequestFiles', () => {
         Accept: 'application/vnd.github+json',
         Authorization: 'Bearer dummy-github-token',
       },
-      redirect: 'error',
+      redirect: 'manual',
     };
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenNthCalledWith(
@@ -67,6 +67,56 @@ describe('fetchPullRequestFiles', () => {
     await expect(
       fetchPullRequestFiles('octo', 'sandbox', 17, 'dummy-github-token')
     ).rejects.toThrow('GitHub returned an invalid pull request file list');
+  });
+
+  it('reports a redirect without following its location', async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation((_url, options) => {
+        if (options?.redirect !== 'manual') {
+          return Promise.reject(
+            new Error('Redirect response was not returned')
+          );
+        }
+        return Promise.resolve(
+          Response.redirect('https://api.github.com/repos/octo/renamed', 301)
+        );
+      });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      fetchPullRequestFiles('octo', 'sandbox', 17, 'dummy-github-token')
+    ).rejects.toThrow('GitHub pull request files request failed (HTTP 301)');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a final page at the file cap even without a next link', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    for (let page = 1; page <= 30; page += 1) {
+      const files = Array.from({ length: 100 }, (_, index) => ({
+        filename: `file-${String(page)}-${String(index)}.txt`,
+        status: 'added',
+        patch: '+content',
+      }));
+      fetch.mockResolvedValueOnce(
+        Response.json(
+          files,
+          page < 30
+            ? {
+                headers: {
+                  link: `<${FILES_URL}?page=${String(page + 1)}>; rel="next"`,
+                },
+              }
+            : undefined
+        )
+      );
+    }
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      fetchPullRequestFiles('octo', 'sandbox', 17, 'dummy-github-token')
+    ).rejects.toThrow('may be incomplete at the 3000-file limit');
+    expect(fetch).toHaveBeenCalledTimes(30);
   });
 
   it('does not return a partial file list when a later page fails', async () => {

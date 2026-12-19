@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, stripVTControlCharacters } from 'node:util';
 
 import { ZodError } from 'zod';
 
@@ -38,6 +38,12 @@ function parsePullRequestNumber(value: string): number {
     throw new Error('Invalid pull request number');
   }
   return number;
+}
+
+function stripTerminalControls(text: string): string {
+  return stripVTControlCharacters(text).replace(/\p{Cc}/gu, (character) =>
+    character === '\n' || character === '\t' ? character : ''
+  );
 }
 
 async function runCommand(args: string[]): Promise<void> {
@@ -79,7 +85,7 @@ async function runCommand(args: string[]): Promise<void> {
     loadEnvironment(),
     console.error
   );
-  console.log(review);
+  console.log(process.stdout.isTTY ? stripTerminalControls(review) : review);
 }
 
 export async function main(args = process.argv.slice(2)): Promise<number> {
